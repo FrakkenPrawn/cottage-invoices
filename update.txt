@@ -1,5 +1,5 @@
-20
-MEUCIADbT4vng5obG5cAdsiOQjR1e7XJXDapfgosy/nMQCceAiEAtK0SHLkH/wR+04/xPPfEXsX23Pyvfk3o+pbyUNDehe0=
+21
+MEUCID3Fkqo5g0RoQf1UIZt5uJA79ziGndx8/frMaz3mZwe6AiEA7cmBnWdaQZ3Jv9J2+zog5+rWRUgyC+vQgkUL7g/gkms=
 <!DOCTYPE html>
 <html lang="en-ZA">
 <head>
@@ -65,6 +65,7 @@ MEUCIADbT4vng5obG5cAdsiOQjR1e7XJXDapfgosy/nMQCceAiEAtK0SHLkH/wR+04/xPPfEXsX23Pyv
   .row dd small { display: block; font-size: 1rem; font-weight: 400; }
   .row button { min-height: 2.6rem; padding: 0 1rem; }
   .row.sum dd { font-size: 1.9rem; }
+  .row.old { grid-template-columns: 1fr auto auto; padding: .45rem 0; }
 
   .cot { display: grid; grid-template-columns: 1fr 7.5rem 6.5rem 5rem; gap: .8rem; }
   .cot + .cot label { font-size: 0; }
@@ -75,7 +76,7 @@ MEUCIADbT4vng5obG5cAdsiOQjR1e7XJXDapfgosy/nMQCceAiEAtK0SHLkH/wR+04/xPPfEXsX23Pyv
   .home.top { justify-content: flex-start; }
   .home .last { margin-top: auto; }   /* Set-up sits at the bottom, away from the everyday buttons */
   @media (max-width: 560px) {
-    .row { grid-template-columns: 1fr auto; } .row dt { grid-column: 1 / -1; }
+    .row { grid-template-columns: 1fr auto; } .row.old { grid-template-columns: 1fr 1fr; } .row.old dd { grid-column: 1 / -1; } .row dt { grid-column: 1 / -1; }
     .stepper { gap: .4rem; } .stepper button { min-width: 4.4rem; font-size: 1.3rem; } .stepper .value { font-size: 3rem; min-width: 3rem; }
     .stepper input.value { width: 9rem; font-size: 2.2rem; } footer button { min-width: 0; }
     .dates { grid-template-columns: 1fr 1fr; } .dates p { grid-column: 1 / -1; grid-row: 1; }
@@ -272,7 +273,9 @@ var Core = (function () {
     text(R, 94, inv.no, 12, { right: true, bold: true });
     text(R, 111, longDate(inv.date), 10.5, { right: true });
 
-    y = Math.max(y, 120) + 8;
+    if (inv.corrected) text(R, 128, 'Corrected ' + longDate(inv.corrected), 10.5, { right: true, bold: true });
+
+    y = Math.max(y, inv.corrected ? 137 : 120) + 8;
     rule(y, 1.2, GREEN);
     y += 26;
     text(L, y, 'Invoice to', 10, { color: GREY });
@@ -340,14 +343,20 @@ var Core = (function () {
     return out + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R /Info 7 0 R >>\nstartxref\n' + x + '\n%%EOF\n';
   }
 
+  /* Whether two versions of an invoice look the same on paper, apart from the "Corrected" line. */
+  function samePaper(a, b) {
+    function plain(v) { return pdf(Object.assign({}, v, { corrected: '' })); }
+    return plain(a) === plain(b);
+  }
+
   function email(inv) {
     return {
       to: inv.client.email,
-      subject: 'Invoice ' + inv.no + ' from ' + inv.business.name,
-      body: 'Good day\n\nPlease find attached invoice ' + inv.no + ' for the stay at ' + inv.cottage + ', ' +
-        longDate(inv.arrive) + ' to ' + longDate(addDays(inv.arrive, inv.nights)) + '.\n\nTotal: ' + money(total(inv)) +
+      subject: (inv.corrected ? 'Corrected invoice ' : 'Invoice ') + inv.no + ' from ' + inv.business.name,
+      body: 'Good day\n\nPlease find attached ' + (inv.corrected ? 'the corrected ' : '') + 'invoice ' + inv.no + ' for the stay at ' + inv.cottage + ', ' +
+        longDate(inv.arrive) + ' to ' + longDate(addDays(inv.arrive, inv.nights)) + '.' + (inv.corrected ? ' It replaces the one sent before.' : '') + '\n\nTotal: ' + money(total(inv)) +
         '\n\nKind regards\n' + inv.business.name,
-      file: 'Invoice ' + inv.no + '.pdf'
+      file: 'Invoice ' + inv.no + (inv.corrected ? ' corrected' : '') + '.pdf'
     };
   }
 
@@ -362,7 +371,7 @@ var Core = (function () {
   }
 
   return {
-    DEFAULTS: DEFAULTS, cell: cell, whatsapp: whatsapp, usual: usual, extraPeople: extraPeople, upgrade: upgrade, money: money, parseMoney: parseMoney, today: today, addDays: addDays, longDate: longDate,
+    DEFAULTS: DEFAULTS, cell: cell, whatsapp: whatsapp, samePaper: samePaper, usual: usual, extraPeople: extraPeople, upgrade: upgrade, money: money, parseMoney: parseMoney, today: today, addDays: addDays, longDate: longDate,
     dayDate: dayDate, plural: plural, invoiceNo: invoiceNo, validEmail: validEmail, total: total, pdf: pdf, email: email,
     _wrap: wrap, _width: width, _encode: encode
   };
@@ -372,7 +381,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 <script>
 (function () {
   'use strict';
-  var app = document.getElementById('app'), C = Core, VERSION = 20;
+  var app = document.getElementById('app'), C = Core, VERSION = 21;
 
   /* ---------- keeping things between uses ---------- */
   var store = {
@@ -389,7 +398,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   // Pick up where he left off if the tablet closed the app, but not days later.
   var fresh = saved && Date.now() - saved.at < 6 * 3600 * 1000;
   var d = fresh ? saved.d : null, stack = fresh ? saved.stack : ['home'], notes = {}, oldNo = '', typed = '';
-  if (stack.indexOf('old') >= 0) stack = ['home', 'old'];
+  // An old invoice being corrected is picked up again; one that was only being sent again goes back to the list.
+  if (stack.indexOf('old') >= 0 && !(d && d.no && stack.indexOf('check') >= 0)) stack = ['home', 'old'];
   var canWhatsApp = !window.Tablet || !!Tablet.share;   // needs version 1.9 of the installed app
 
   function esc(s) {
@@ -486,7 +496,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     check: function () {
       var c = d.client, a = arrive();
       function row(k, v, to) { return '<div class="row"><dt>' + k + '</dt><dd>' + v + '</dd>' + btn('change', 'Change', '', to) + '</div>'; }
-      return page('Is this right?', '', (setup.done ? '' : '<p class="notice">Set-up isn’t finished, so this invoice has no bank details.</p>') + '<dl class="rows">' +
+      return page('Is this right?', d.date ? 'Invoice ' + d.no + '. Your changes are kept once you send it.' : '', (setup.done ? '' : '<p class="notice">Set-up isn’t finished, so this invoice has no bank details.</p>') + '<dl class="rows">' +
         row('For', esc(c.name) + '<small>' + esc([c.email, c.cell].filter(Boolean).join(', ')) + '</small>', 'details') +
         row('Cottage', esc(d.cottage), 'cottage') + row('People', d.people, 'people') +
         row('Nights', d.nights + '<small>' + C.dayDate(a) + ' to ' + C.dayDate(C.addDays(a, d.nights)) + '</small>', 'nights') +
@@ -507,11 +517,11 @@ if (typeof module !== 'undefined') module.exports = Core;
     sent: function () {
       return '<header><h1>Did you press Send?</h1><p class="hint">Invoice ' + d.no + ' for ' + esc(d.client.name) + '</p></header><main><div class="choices stack" style="max-height:none">' +
         btn('home', 'Yes, it’s sent', 'main') + btn('back', canWhatsApp ? 'No, or send it another way' : 'No, open the email again') + btn('fix', 'Something is wrong, change it') + '</div>' +
-        (window.Tablet ? '' : '<p class="notice">Preview only: on the tablet, Gmail or WhatsApp opens here with the invoice attached. <a id="pdf" target="_blank" download="Invoice ' + d.no + '.pdf" href="' + pdfLink(issued[0]) + '">See the invoice</a></p>') + '</main>';
+        (window.Tablet ? '' : '<p class="notice">Preview only: on the tablet, Gmail or WhatsApp opens here with the invoice attached. <a id="pdf" target="_blank" download="Invoice ' + d.no + '.pdf" href="' + pdfLink(numbered(d.no)) + '">See the invoice</a></p>') + '</main>';
     },
     old: function () {
       return page('Old invoices', issued.length ? 'Newest first' : '', issued.length ? '<div class="rows">' + issued.map(function (v, i) {
-        return '<div class="row"><div>' + v.no + '</div><dd>' + esc(v.client.name) + '<small>' + C.longDate(v.date) + ', ' + C.money(C.total(v)) + '</small></dd>' + btn('resend', 'Send again', '', v.no) + '</div>';
+        return '<div class="row old"><dd>' + esc(v.client.name) + '<small>' + v.no + ', ' + C.longDate(v.date) + ', ' + C.money(C.total(v)) + (v.corrected ? ', corrected' : '') + '</small></dd>' + btn('amend', 'Change', '', v.no) + btn('resend', 'Send again', '', v.no) + '</div>';
       }).join('') + '</div>' : '<p class="total">There are no invoices yet.</p>');
     },
     setup: function () {
@@ -536,7 +546,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   function pdfLink(inv) { return 'data:application/pdf;base64,' + btoa(C.pdf(inv)); }
 
   /* ---------- sending ---------- */
-  function oldOne() { return stack.indexOf('old') >= 0 ? issued.filter(function (v) { return v.no === oldNo; })[0] : null; }
+  function numbered(no) { return issued.filter(function (v) { return v.no === no; })[0]; }
+  // The old invoice being sent again as it is. While one is being corrected (the check screen is open) it is in d instead.
+  function oldOne() { return stack.indexOf('old') >= 0 && stack.indexOf('check') < 0 ? numbered(oldNo) : null; }
   function open(inv, how) {
     if (!window.Tablet) return '';
     if (how === 'pick') inv = Object.assign({}, inv, { client: Object.assign({}, inv.client, { cell: '' }) });   // WhatsApp asks who
@@ -547,8 +559,10 @@ if (typeof module !== 'undefined') module.exports = Core;
   function issue() {
     // The number is kept if he goes back and corrects the same invoice, so none are skipped or doubled.
     if (!d.no) { d.no = C.invoiceNo(setup.nextNo); setup.nextNo++; store.set('setup', setup); }
-    var inv = { no: d.no, date: C.today(), business: JSON.parse(JSON.stringify(setup.business)), client: d.client, cottage: d.cottage, people: d.people, nights: d.nights, arrive: arrive(), rate: d.rate };
-    issued = [JSON.parse(JSON.stringify(inv))].concat(issued.filter(function (v) { return v.no !== inv.no; })).slice(0, 500);
+    var before = numbered(d.no), inv = { no: d.no, date: d.date || C.today(), business: JSON.parse(JSON.stringify(setup.business)), client: d.client, cottage: d.cottage, people: d.people, nights: d.nights, arrive: arrive(), rate: d.rate };
+    if (d.date && before) inv.corrected = C.samePaper(inv, before) ? before.corrected : C.today();
+    inv = JSON.parse(JSON.stringify(inv));
+    if (before) issued[issued.indexOf(before)] = inv; else issued = [inv].concat(issued).slice(0, 500);
     if (!store.set('issued', issued)) notes.send = 'The tablet could not keep a copy of this invoice.';
     return inv;
   }
@@ -608,6 +622,13 @@ if (typeof module !== 'undefined') module.exports = Core;
     },
     pick: function () { stack.pop(); deliver('pick'); },
     fix: toCheck,
+    amend: function (no) {
+      var v = JSON.parse(JSON.stringify(numbered(no)));
+      notes = {};
+      d = { cottage: v.cottage, people: v.people, nights: v.nights, arrive: v.arrive, rate: v.rate, no: v.no, date: v.date, guest: false,
+        client: Object.assign({ name: '', email: '', cell: '', address: '', vat: '' }, v.client) };
+      go('check');
+    },
     resend: function (no) { notes = {}; oldNo = no; go('send'); },
     save: function () {
       var s = { v: setup.v, business: {}, cottages: [], nextNo: parseInt(document.getElementById('nextNo').value, 10), done: true }, bad = '';
