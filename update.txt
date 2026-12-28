@@ -1,5 +1,5 @@
-17
-MEUCIQC4H+Mdq1MGZEDCXmjA9sl6wgutueaEc6cdOqW+dbNaHgIgUqHq962W5t9dwgXnxAfki38N4lWBNCnTqBqpMyu6V8U=
+18
+MEUCIQDOD1PzBqa5odKYLj6CnzZ1RXEANlqstAClPMrc/bq4XAIgZWWXJkr23WjvBKeJuhS1BtMlHl41SgpeY0r4dHCZCYg=
 <!DOCTYPE html>
 <html lang="en-ZA">
 <head>
@@ -95,7 +95,12 @@ var Core = (function () {
   'use strict';
 
   var DEFAULTS = {
-    business: { name: 'Bedford Way Cottages', address: '5 Hart Street\nBedford\n5780', phone: '', email: '', bank: '' },
+    business: { name: 'Bedford Way Cottages', address: '5 Hart Street\nBedford\n5780', phone: '', email: '', bank: '',
+      policy: 'Payment is due in advance to secure the booking.\n' +
+        'More than 30 days before check-in: 100% refunded.\n' +
+        'More than 7 days (1 week) before check-in: 50% refunded.\n' +
+        'Less than 7 days (1 week) before check-in: 0% refunded.\n' +
+        'Revised length of occupancy during stay: 0% refunded.' },
     // covers: how many people the price is for
     cottages: [
       { name: 'Dove Cottage', about: '2 bedrooms', price: 95000, covers: 1, sleeps: 3 },
@@ -114,6 +119,7 @@ var Core = (function () {
 
   /* Brings set-up saved by an older version up to date. Anything he changed himself is left alone. */
   function upgrade(setup) {
+    if (setup.business.policy == null) setup.business.policy = DEFAULTS.business.policy;   // new in 1.8; blank means he cleared it
     if (setup.v >= 3) return setup;
     var first = setup.extra == null;   // saved before 1.3, which brought in the extra charge and new prices
     var old = { 'Dove Cottage': 105000, 'Bo-ho Cottage': 95000, 'Birdsong Cottage': 85000 };
@@ -290,6 +296,16 @@ var Core = (function () {
       bank.forEach(function (l) { y = block(L, y, l, 11, R - L); });
       y = block(L, y, 'Reference: ' + inv.no, 11, R - L, { bold: true });
     }
+    var policy = typedLines(b.policy, 10);
+    if (policy.length) {
+      y += 30;
+      text(L, y, 'Payment and cancellation policy', 10, { color: GREY });
+      y += 17;
+      policy.forEach(function (l) {
+        text(L, y, '\u2022', 10);
+        y = block(L + 12, y, l.replace(/^[\u2022*-]\s*/, ''), 10, R - L - 12);
+      });
+    }
     pdf.lastY = y;
 
     if (y > 800) {   // far more text than usual: shrink the page to fit rather than run off the bottom
@@ -336,7 +352,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 <script>
 (function () {
   'use strict';
-  var app = document.getElementById('app'), C = Core, VERSION = 17;
+  var app = document.getElementById('app'), C = Core, VERSION = 18;
 
   /* ---------- keeping things between uses ---------- */
   var store = {
@@ -471,6 +487,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         '<label>Address<textarea data-set="address" rows="3" maxlength="200">' + esc(b.address) + '</textarea></label>' +
         f('phone', 'Phone number', 'inputmode="tel" maxlength="40"') + f('email', 'Email address', 'type="email" maxlength="90"') +
         '<label>Bank details <span>one per line</span><textarea data-set="bank" rows="5" maxlength="300">' + esc(b.bank) + '</textarea></label>' +
+        '<label>Payment and cancellation policy <span>one per line, at the bottom of each invoice</span><textarea data-set="policy" rows="7" maxlength="900">' + esc(b.policy) + '</textarea></label>' +
         '<label>Next invoice number<input id="nextNo" inputmode="numeric" maxlength="6" value="' + setup.nextNo + '"></label>' +
         '<h1 style="margin-top:.6rem">Cottages</h1><p class="hint">Clear a name to remove that cottage. The empty line adds one.</p>' +
         '<label>Each extra person, per night<input id="extra" inputmode="decimal" value="' + (setup.extra ? C.money(setup.extra, true) : 'R0') + '"></label>' +
