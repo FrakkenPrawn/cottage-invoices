@@ -1,5 +1,5 @@
-18
-MEUCIQDOD1PzBqa5odKYLj6CnzZ1RXEANlqstAClPMrc/bq4XAIgZWWXJkr23WjvBKeJuhS1BtMlHl41SgpeY0r4dHCZCYg=
+20
+MEUCIADbT4vng5obG5cAdsiOQjR1e7XJXDapfgosy/nMQCceAiEAtK0SHLkH/wR+04/xPPfEXsX23Pyvfk3o+pbyUNDehe0=
 <!DOCTYPE html>
 <html lang="en-ZA">
 <head>
@@ -233,6 +233,16 @@ var Core = (function () {
   /* inv: {no, date, business, client:{name,address,vat,email}, cottage, people, nights, arrive, rate} */
   function total(inv) { return inv.rate * inv.nights; }
 
+  /* A cell number as WhatsApp wants it: country code first, digits only. 082 457... becomes 2782457... Null if it isn't one. */
+  function cell(text) {
+    var s = String(text || '').replace(/\(0\)/g, '').replace(/[\s().\-]/g, '');
+    if (/^0[1-9]\d{8}$/.test(s)) return '27' + s.slice(1);
+    if (/^27[1-9]\d{8}$/.test(s)) return s;
+    var m = /^(?:\+|00)([1-9]\d{7,14})$/.exec(s);
+    if (!m) return null;
+    return /^27/.test(m[1]) && m[1].length !== 11 ? null : m[1];
+  }
+
   function pdf(inv) {
     var W = 595, H = 842, L = 50, R = W - 50, ops = [];
     function text(x, y, s, size, o) {
@@ -341,8 +351,18 @@ var Core = (function () {
     };
   }
 
+  function whatsapp(inv) {
+    var to = cell(inv.client.cell), e = email(inv);
+    return {
+      file: e.file, text: e.body,
+      apps: ['com.whatsapp.w4b', 'com.whatsapp'],   // WhatsApp Business first, if it is there
+      extras: to ? { jid: to + '@s.whatsapp.net' } : {},   // opens that person's chat; without it WhatsApp asks who
+      missing: 'WhatsApp is not on this tablet.'
+    };
+  }
+
   return {
-    DEFAULTS: DEFAULTS, usual: usual, extraPeople: extraPeople, upgrade: upgrade, money: money, parseMoney: parseMoney, today: today, addDays: addDays, longDate: longDate,
+    DEFAULTS: DEFAULTS, cell: cell, whatsapp: whatsapp, usual: usual, extraPeople: extraPeople, upgrade: upgrade, money: money, parseMoney: parseMoney, today: today, addDays: addDays, longDate: longDate,
     dayDate: dayDate, plural: plural, invoiceNo: invoiceNo, validEmail: validEmail, total: total, pdf: pdf, email: email,
     _wrap: wrap, _width: width, _encode: encode
   };
@@ -352,7 +372,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 <script>
 (function () {
   'use strict';
-  var app = document.getElementById('app'), C = Core, VERSION = 18;
+  var app = document.getElementById('app'), C = Core, VERSION = 20;
 
   /* ---------- keeping things between uses ---------- */
   var store = {
@@ -368,7 +388,9 @@ if (typeof module !== 'undefined') module.exports = Core;
   var saved = store.get('draft');
   // Pick up where he left off if the tablet closed the app, but not days later.
   var fresh = saved && Date.now() - saved.at < 6 * 3600 * 1000;
-  var d = fresh ? saved.d : null, stack = fresh ? saved.stack : ['home'], notes = {};
+  var d = fresh ? saved.d : null, stack = fresh ? saved.stack : ['home'], notes = {}, oldNo = '', typed = '';
+  if (stack.indexOf('old') >= 0) stack = ['home', 'old'];
+  var canWhatsApp = !window.Tablet || !!Tablet.share;   // needs version 1.9 of the installed app
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -441,7 +463,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         btn('next', 'Next', 'main', 'price'));
     },
     who: function () {
-      return page('Who is the invoice for?', 'It needs a name and an email address.', '<div class="choices">' +
+      return page('Who is the invoice for?', canWhatsApp ? 'It needs a name, and an email address or cell number.' : 'It needs a name and an email address.', '<div class="choices">' +
         btn('details', 'I’ll type it in', '', '') + btn('details', 'Let the guest type it in', '', 'guest') + '</div>');
     },
     details: function () {
@@ -452,7 +474,8 @@ if (typeof module !== 'undefined') module.exports = Core;
       }
       return page(d.guest ? 'Please type in your invoice details' : 'Who is the invoice for?', '',
         field('name', 'Company name', d.guest ? 'or your own name' : 'or the guest’s name', 'maxlength="90" autocapitalize="words" enterkeyhint="next"') +
-        field('email', 'Email address', 'the invoice goes here', 'type="email" inputmode="email" maxlength="120" autocapitalize="off" enterkeyhint="next"') +
+        field('email', 'Email address', canWhatsApp ? 'to send it by email' : 'the invoice goes here', 'type="email" inputmode="email" maxlength="120" autocapitalize="off" enterkeyhint="next"') +
+        (canWhatsApp ? field('cell', 'Cell number', 'to send it by WhatsApp', 'inputmode="tel" maxlength="24" enterkeyhint="next"') : '') +
         '<div><label>Address <span>if needed</span><textarea data-client="address" rows="3" maxlength="250" autocapitalize="words">' + esc(c.address) + '</textarea></label></div>' +
         field('vat', 'Company VAT number', 'if needed', 'inputmode="numeric" maxlength="20" enterkeyhint="done"'),
         btn('next', d.guest ? 'Finished' : 'Next', 'main', 'details'));
@@ -463,21 +486,32 @@ if (typeof module !== 'undefined') module.exports = Core;
     check: function () {
       var c = d.client, a = arrive();
       function row(k, v, to) { return '<div class="row"><dt>' + k + '</dt><dd>' + v + '</dd>' + btn('change', 'Change', '', to) + '</div>'; }
-      return page('Is this right?', '', (setup.done ? '' : '<p class="notice">Set-up isn’t finished, so this invoice has no bank details.</p>') + problem('send') + '<dl class="rows">' +
-        row('For', esc(c.name) + '<small>' + esc(c.email) + '</small>', 'details') +
+      return page('Is this right?', '', (setup.done ? '' : '<p class="notice">Set-up isn’t finished, so this invoice has no bank details.</p>') + '<dl class="rows">' +
+        row('For', esc(c.name) + '<small>' + esc([c.email, c.cell].filter(Boolean).join(', ')) + '</small>', 'details') +
         row('Cottage', esc(d.cottage), 'cottage') + row('People', d.people, 'people') +
         row('Nights', d.nights + '<small>' + C.dayDate(a) + ' to ' + C.dayDate(C.addDays(a, d.nights)) + '</small>', 'nights') +
         row('One night', C.money(d.rate), 'price') +
-        '<div class="row sum"><dt>Total</dt><dd>' + C.money(d.rate * d.nights) + '</dd></div></dl>', btn('email', 'Email the invoice', 'main'));
+        '<div class="row sum"><dt>Total</dt><dd>' + C.money(d.rate * d.nights) + '</dd></div></dl>', btn('send', 'Yes, send it', 'main'));
+    },
+    send: function () {
+      var v = oldOne() || { client: d.client, rate: d.rate, nights: d.nights, no: d.no }, c = v.client;
+      return page('How do you want to send it?', (v.no ? 'Invoice ' + v.no + ' for ' : 'Invoice for ') + esc(c.name) + ', ' + C.money(C.total(v)), problem('send') + '<div class="choices">' +
+        (c.email || !oldOne() ? btn('email', 'Email<small>' + (esc(c.email) || 'Add an email address') + '</small>') : '') +
+        (canWhatsApp ? btn('whatsapp', 'WhatsApp<small>' + (esc(c.cell) || 'Type their cell number') + '</small>') : '') + '</div>');
+    },
+    cell: function () {
+      return page('What is their cell number?', 'WhatsApp opens their chat with the invoice attached.',
+        '<div><label>Cell number<input id="cell" class="' + (notes.cell ? 'bad' : '') + '" value="' + esc(typed) + '" inputmode="tel" maxlength="24" autocomplete="off" enterkeyhint="done"></label>' + problem('cell') + '</div>' +
+        '<div class="centre">' + btn('pick', 'Or choose someone already in WhatsApp') + '</div>', btn('chat', 'Open WhatsApp', 'main'));
     },
     sent: function () {
-      return '<header><h1>Did you press Send in the email?</h1><p class="hint">Invoice ' + d.no + ' for ' + esc(d.client.name) + '</p></header><main><div class="choices stack" style="max-height:none">' +
-        btn('home', 'Yes, it’s sent', 'main') + btn('again', 'No, open the email again') + btn('fix', 'Something is wrong, change it') + '</div>' +
-        (window.Tablet ? '' : '<p class="notice">Preview only: on the tablet, Gmail opens here with the invoice attached. <a id="pdf" target="_blank" download="Invoice ' + d.no + '.pdf" href="' + pdfLink(issued[0]) + '">See the invoice</a></p>') + '</main>';
+      return '<header><h1>Did you press Send?</h1><p class="hint">Invoice ' + d.no + ' for ' + esc(d.client.name) + '</p></header><main><div class="choices stack" style="max-height:none">' +
+        btn('home', 'Yes, it’s sent', 'main') + btn('back', canWhatsApp ? 'No, or send it another way' : 'No, open the email again') + btn('fix', 'Something is wrong, change it') + '</div>' +
+        (window.Tablet ? '' : '<p class="notice">Preview only: on the tablet, Gmail or WhatsApp opens here with the invoice attached. <a id="pdf" target="_blank" download="Invoice ' + d.no + '.pdf" href="' + pdfLink(issued[0]) + '">See the invoice</a></p>') + '</main>';
     },
     old: function () {
-      return page('Old invoices', issued.length ? 'Newest first' : '', issued.length ? problem('send') + '<div class="rows">' + issued.map(function (v, i) {
-        return '<div class="row"><div>' + v.no + '</div><dd>' + esc(v.client.name) + '<small>' + C.longDate(v.date) + ', ' + C.money(C.total(v)) + '</small></dd>' + btn('resend', 'Email again', '', i) + '</div>';
+      return page('Old invoices', issued.length ? 'Newest first' : '', issued.length ? '<div class="rows">' + issued.map(function (v, i) {
+        return '<div class="row"><div>' + v.no + '</div><dd>' + esc(v.client.name) + '<small>' + C.longDate(v.date) + ', ' + C.money(C.total(v)) + '</small></dd>' + btn('resend', 'Send again', '', v.no) + '</div>';
       }).join('') + '</div>' : '<p class="total">There are no invoices yet.</p>');
     },
     setup: function () {
@@ -502,9 +536,12 @@ if (typeof module !== 'undefined') module.exports = Core;
   function pdfLink(inv) { return 'data:application/pdf;base64,' + btoa(C.pdf(inv)); }
 
   /* ---------- sending ---------- */
-  function send(inv) {
-    var e = C.email(inv);
+  function oldOne() { return stack.indexOf('old') >= 0 ? issued.filter(function (v) { return v.no === oldNo; })[0] : null; }
+  function open(inv, how) {
     if (!window.Tablet) return '';
+    if (how === 'pick') inv = Object.assign({}, inv, { client: Object.assign({}, inv.client, { cell: '' }) });   // WhatsApp asks who
+    if (how !== 'email') return Tablet.share(JSON.stringify(C.whatsapp(inv)), btoa(C.pdf(inv)));
+    var e = C.email(inv);
     return Tablet.email(e.to, e.subject, e.body, e.file, btoa(C.pdf(inv)));
   }
   function issue() {
@@ -515,16 +552,17 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (!store.set('issued', issued)) notes.send = 'The tablet could not keep a copy of this invoice.';
     return inv;
   }
-  function mail(inv, then) {
-    var err = send(inv);
-    if (err) { notes.send = esc(err); show(); } else then();
+  function deliver(how) {
+    notes = {};
+    var old = oldOne(), err = open(old || issue(), how);
+    if (err) { notes.send = esc(err); show(); } else if (old) back(); else go('sent');
   }
 
   /* ---------- what each button does ---------- */
   var act = {
     back: back, home: home,
     open: function (a) { notes = {}; go(a); },
-    'new': function () { notes = {}; d = { cottage: '', people: 0, nights: 1, arrive: '', rate: 0, client: { name: '', email: '', address: '', vat: '' }, guest: false, no: '' }; go('cottage'); },
+    'new': function () { notes = {}; d = { cottage: '', people: 0, nights: 1, arrive: '', rate: 0, client: { name: '', email: '', cell: '', address: '', vat: '' }, guest: false, no: '' }; go('cottage'); },
     cottage: function (i) {
       var c = setup.cottages[i];
       if (c.name !== d.cottage) { d.cottage = c.name; if (d.people > c.sleeps) d.people = 0; d.rate = usual(); }
@@ -543,16 +581,34 @@ if (typeof module !== 'undefined') module.exports = Core;
         var c = d.client; notes = {};
         Object.keys(c).forEach(function (k) { c[k] = c[k].trim(); });
         if (!c.name) notes.name = 'Please type a name here.';
-        if (!C.validEmail(c.email)) notes.email = c.email ? 'That email address doesn’t look right. Please check it.' : 'Please type an email address here.';
-        if (notes.name || notes.email) { show(); app.querySelector('.bad').focus(); return; }
+        if (c.email ? !C.validEmail(c.email) : !(canWhatsApp && c.cell)) notes.email = c.email ? 'That email address doesn’t look right. Please check it.' : 'Please type an email address' + (canWhatsApp ? ' or a cell number.' : ' here.');
+        if (c.cell && !C.cell(c.cell)) notes.cell = 'That cell number doesn’t look right. Please check it.';
+        if (notes.name || notes.email || notes.cell) { show(); app.querySelector('.bad').focus(); return; }
         if (d.guest) return go('thanks');
       }
       next(from);
     },
-    email: function () { notes = {}; mail(issue(), function () { go('sent'); }); },
-    again: function () { mail(issued[0], show); },
+    send: function () { notes = {}; go('send'); },
+    email: function () {
+      if (oldOne() || d.client.email) return deliver('email');
+      notes = { email: 'Please type an email address here.' }; d.guest = false; go('details'); app.querySelector('.bad').focus();
+    },
+    whatsapp: function () {
+      // An old invoice always asks, so a missing or wrong number can be put right.
+      var c = (oldOne() || d).client;
+      if (!oldOne() && c.cell) return deliver('whatsapp');
+      notes = {}; typed = c.cell || ''; go('cell');
+    },
+    chat: function () {
+      notes = {};
+      if (!C.cell(typed)) { notes.cell = typed.trim() ? 'That cell number doesn’t look right. Please check it.' : 'Please type a cell number here.'; show(); app.querySelector('.bad').focus(); return; }
+      (oldOne() || d).client.cell = typed.trim();
+      if (oldOne()) store.set('issued', issued);
+      stack.pop(); deliver('whatsapp');
+    },
+    pick: function () { stack.pop(); deliver('pick'); },
     fix: toCheck,
-    resend: function (i) { notes = {}; mail(issued[i], show); },
+    resend: function (no) { notes = {}; oldNo = no; go('send'); },
     save: function () {
       var s = { v: setup.v, business: {}, cottages: [], nextNo: parseInt(document.getElementById('nextNo').value, 10), done: true }, bad = '';
       var ex = document.getElementById('extra').value; s.extra = /^[R\s0.,]*$/i.test(ex) ? 0 : C.parseMoney(ex);
@@ -585,6 +641,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   app.addEventListener('input', function (e) {
     var t = e.target;
     if (t.dataset.client) { d.client[t.dataset.client] = t.value; store.set('draft', { d: d, stack: stack, at: Date.now() }); }
+    if (t.id === 'cell') typed = t.value;
     if (t.id === 'rate') {
       var r = C.parseMoney(t.value);
       notes.price = r ? '' : 'Please type a price, like 800.';
