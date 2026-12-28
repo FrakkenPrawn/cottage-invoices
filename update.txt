@@ -1,0 +1,602 @@
+17
+MEUCIQC4H+Mdq1MGZEDCXmjA9sl6wgutueaEc6cdOqW+dbNaHgIgUqHq962W5t9dwgXnxAfki38N4lWBNCnTqBqpMyu6V8U=
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cottage Invoices</title>
+<style>
+  :root {
+    --ink: #17211c; --soft: #4a564f; --paper: #ffffff; --wash: #eef3ef; --line: #b9c6be;
+    --green: #17543a; --green-press: #0f3d29; --warn: #8a2c0d; --warn-wash: #fdeee6; --focus: #f2b705;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { font-size: 26px; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: Roboto, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.35;
+    user-select: none; -webkit-user-select: none; }
+  #app { height: 100%; display: flex; flex-direction: column; }
+  header { padding: .8rem 1.2rem .5rem; }
+  h1 { margin: 0; font-size: 1.7rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
+  .hint { margin: .3rem 0 0; color: var(--soft); font-size: 1rem; }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: .5rem 1.2rem 1rem; display: flex; flex-direction: column; gap: .8rem; }
+  footer { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 1.2rem; background: var(--wash); border-top: 1px solid var(--line); }
+
+  button { font: inherit; font-weight: 600; color: var(--green); background: var(--paper); border: 3px solid var(--green);
+    border-radius: .6rem; min-height: 3rem; padding: .4rem 1.4rem; cursor: pointer; touch-action: manipulation; }
+  button.main { background: var(--green); color: #fff; }
+  button:active { background: var(--green-press); border-color: var(--green-press); color: #fff; }
+  button:focus-visible, input:focus, textarea:focus { outline: 5px solid var(--focus); outline-offset: 1px; }
+  footer button { min-width: 8.5rem; font-size: 1.2rem; }
+
+  .choices { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1rem; max-height: 15rem; }
+  .choices button { font-size: 1.5rem; padding: .8rem; }
+  .choices small { display: block; font-size: 1.05rem; font-weight: 500; margin-top: .4rem; }
+  .choices .digit { font-size: 4.2rem; line-height: 1; }
+  .choices.stack { grid-auto-flow: row; grid-auto-rows: 1fr; }
+  @media (orientation: portrait) {
+    .choices:not(.digits) { grid-auto-flow: row; grid-auto-rows: 1fr; max-height: 26rem; }
+  }
+
+  .stepper { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
+  .stepper button { font-size: 1.7rem; min-width: 6rem; min-height: 5rem; padding: 0 .6rem; }
+  .stepper .value { font-size: 4.4rem; font-weight: 700; min-width: 7rem; text-align: center; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stepper input.value { width: 13rem; font-size: 3.4rem; padding: .7rem .3rem; margin: 0; }
+  .centre { text-align: center; }
+  .total { font-size: 1.6rem; font-weight: 700; text-align: center; margin: 0; }
+  .dates { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem 1rem; align-items: center; background: var(--wash);
+    border-radius: .6rem; padding: .7rem .9rem; text-align: center; }
+  .dates p { margin: 0; font-size: 1.25rem; } .dates button { min-height: 3.6rem; font-size: 1.15rem; }
+
+  label { display: block; font-weight: 600; font-size: 1.05rem; }
+  label span { font-weight: 400; color: var(--soft); }
+  input, textarea { display: block; width: 100%; font: inherit; font-size: 1.25rem; color: var(--ink); background: #fff;
+    border: 3px solid var(--line); border-radius: .5rem; padding: .5rem .7rem; margin-top: .25rem; user-select: text; -webkit-user-select: text; }
+  textarea { resize: none; }
+  .bad { border-color: var(--warn); }
+  .problem { color: var(--warn); font-weight: 600; margin: .3rem 0 0; }
+  .notice { background: var(--warn-wash); color: var(--warn); border-radius: .6rem; padding: .6rem .9rem; margin: 0; font-weight: 500; }
+
+  .rows { margin: 0; }
+  .row { display: grid; grid-template-columns: 8rem 1fr auto; gap: .8rem; align-items: center; padding: .28rem 0; border-bottom: 1px solid var(--line); }
+  .row dt { color: var(--soft); }
+  .row dd { margin: 0; font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
+  .row dd small { display: block; font-size: 1rem; font-weight: 400; }
+  .row button { min-height: 2.6rem; padding: 0 1rem; }
+  .row.sum dd { font-size: 1.9rem; }
+
+  .cot { display: grid; grid-template-columns: 1fr 7.5rem 6.5rem 5rem; gap: .8rem; }
+  .cot + .cot label { font-size: 0; }
+  @media (max-width: 1000px) { .cot { grid-template-columns: 1fr 5rem 5.4rem 3.6rem; gap: .5rem; } .cot input { font-size: 1.15rem; padding: .55rem .45rem; } }
+  .home { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1rem; }
+  .home .main { font-size: 2.6rem; min-height: 9rem; }
+  .home .old { font-size: 1.4rem; min-height: 4rem; }
+  .home.top { justify-content: flex-start; }
+  .home .last { margin-top: auto; }   /* Set-up sits at the bottom, away from the everyday buttons */
+  @media (max-width: 560px) {
+    .row { grid-template-columns: 1fr auto; } .row dt { grid-column: 1 / -1; }
+    .stepper { gap: .4rem; } .stepper button { min-width: 4.4rem; font-size: 1.3rem; } .stepper .value { font-size: 3rem; min-width: 3rem; }
+    .stepper input.value { width: 9rem; font-size: 2.2rem; } footer button { min-width: 0; }
+    .dates { grid-template-columns: 1fr 1fr; } .dates p { grid-column: 1 / -1; grid-row: 1; }
+    .cot { grid-template-columns: 1fr 4.8rem 3.4rem 3.4rem; gap: .4rem; align-items: end; }
+  }
+  /* The keyboard is up: give the typing box the room. */
+  @media (max-height: 460px) {
+    header { padding: .3rem 1.2rem .1rem; } h1 { font-size: 1.15rem; } .hint { display: none; }
+    footer { padding: .25rem 1.2rem; } footer button { min-height: 2.3rem; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>/* Invoice sums, dates and the PDF. No screen code here, so it can be tested with node. */
+var Core = (function () {
+  'use strict';
+
+  var DEFAULTS = {
+    business: { name: 'Bedford Way Cottages', address: '5 Hart Street\nBedford\n5780', phone: '', email: '', bank: '' },
+    // covers: how many people the price is for
+    cottages: [
+      { name: 'Dove Cottage', about: '2 bedrooms', price: 95000, covers: 1, sleeps: 3 },
+      { name: 'Bo-ho Cottage', about: '1 bedroom, 3 single beds', price: 85000, covers: 1, sleeps: 3 },
+      { name: 'Birdsong Cottage', about: 'Open plan, 1 bed', price: 75000, covers: 2, sleeps: 2 }
+    ],
+    v: 3,             // which version of the set-up this is, for upgrade()
+    extra: 15000,     // each person more than a price covers, per night
+    nextNo: 1,
+    done: false
+  };
+
+  /* The usual price for one night, with the charge for extra people. */
+  function extraPeople(cottage, people) { return Math.max(0, people - cottage.covers); }
+  function usual(setup, cottage, people) { return cottage.price + extraPeople(cottage, people) * setup.extra; }
+
+  /* Brings set-up saved by an older version up to date. Anything he changed himself is left alone. */
+  function upgrade(setup) {
+    if (setup.v >= 3) return setup;
+    var first = setup.extra == null;   // saved before 1.3, which brought in the extra charge and new prices
+    var old = { 'Dove Cottage': 105000, 'Bo-ho Cottage': 95000, 'Birdsong Cottage': 85000 };
+    // 1.3 and 1.4 had one "covers" number for all the cottages, starting at 2 and then 1. Any other number was his choice.
+    var own = !first && setup.covers !== (setup.v === 2 ? 1 : 2) ? setup.covers : 0;
+    if (first) setup.extra = DEFAULTS.extra;
+    setup.cottages.forEach(function (c) {
+      var now = DEFAULTS.cottages.filter(function (n) { return n.name === c.name; })[0];
+      if (first && now && old[c.name] === c.price) c.price = now.price;
+      c.covers = own || (now ? now.covers : 1);
+    });
+    delete setup.covers;
+    setup.v = DEFAULTS.v;
+    return setup;
+  }
+
+  /* ---------- money: always whole cents ---------- */
+  function money(cents, short) {
+    var whole = Math.floor(cents / 100), c = cents % 100;
+    var s = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return 'R' + s + (short && c === 0 ? '' : '.' + (c < 10 ? '0' : '') + c);
+  }
+  /* "1 050", "R1050,50" and "1,050.50" all work. Returns cents, or null if it isn't a price. */
+  function parseMoney(text) {
+    var s = String(text).replace(/[R\s\u00a0]/gi, '');
+    var m = /^(\d{1,3}(?:[.,]?\d{3})*|\d+)(?:[.,](\d{1,2}))?$/.exec(s);
+    if (!m) return null;
+    var cents = parseInt(m[1].replace(/[.,]/g, ''), 10) * 100 + parseInt(((m[2] || '') + '00').slice(0, 2), 10);
+    return cents > 0 && cents <= 10000000 ? cents : null;
+  }
+
+  /* ---------- dates: plain YYYY-MM-DD text ---------- */
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+    'September', 'October', 'November', 'December'];
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+  function utc(iso) { var p = iso.split('-'); return new Date(Date.UTC(+p[0], p[1] - 1, +p[2])); }
+  function addDays(iso, n) {
+    var d = utc(iso); d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function longDate(iso) { var d = utc(iso); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
+  function dayDate(iso) { var d = utc(iso); return DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()]; }
+
+  function plural(n, word, many) { return n + ' ' + (n === 1 ? word : many || word + 's'); }
+  function invoiceNo(n) { return 'BW-' + ('0000' + n).slice(-Math.max(4, String(n).length)); }
+  function validEmail(s) { return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>.]{2,}$/.test(s); }
+
+  /* ---------- PDF ---------- */
+  // Helvetica character widths (Adobe font metrics), characters 32 to 126.
+  var REG = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  var BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+  var SPECIAL = { 0x20ac: 0x80, 0x2026: 0x85, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97 };
+  var SPECIAL_W = { 0x80: 556, 0x85: 1000, 0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x95: 350, 0x96: 556, 0x97: 1000 };
+
+  // Turns text into the single-byte characters a basic PDF font understands.
+  function encode(s) {
+    var out = '';
+    s = String(s).normalize('NFC');
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff) { out += '?'; i++; continue; }
+      if (c === 9 || c === 0xa0) c = 32;
+      if ((c >= 32 && c <= 126) || (c > 0xa0 && c <= 255)) out += String.fromCharCode(c);
+      else if (SPECIAL[c]) out += String.fromCharCode(SPECIAL[c]);
+      else if (c >= 32) {
+        var base = s[i].normalize('NFD').charCodeAt(0);
+        out += base >= 32 && base <= 126 ? String.fromCharCode(base) : '?';
+      }
+    }
+    return out;
+  }
+  function charWidth(code, bold) {
+    var t = bold ? BOLD : REG;
+    if (code >= 32 && code <= 126) return t[code - 32];
+    if (SPECIAL_W[code]) return SPECIAL_W[code];
+    var base = String.fromCharCode(code).normalize('NFD').charCodeAt(0);
+    return base >= 32 && base <= 126 ? t[base - 32] : 600;
+  }
+  function width(enc, size, bold) {
+    var w = 0;
+    for (var i = 0; i < enc.length; i++) w += charWidth(enc.charCodeAt(i), bold);
+    return w * size / 1000;
+  }
+  function wrap(text, size, bold, max) {
+    var lines = [], line = '';
+    encode(text).split(' ').forEach(function (word) {
+      if (!word) return;
+      var trial = line ? line + ' ' + word : word;
+      if (width(trial, size, bold) <= max) { line = trial; return; }
+      if (line) lines.push(line);
+      line = '';
+      for (var i = 0; i < word.length; i++) {   // a single word wider than the column
+        if (line && width(line + word[i], size, bold) > max) { lines.push(line); line = ''; }
+        line += word[i];
+      }
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+  // Splits typed text into lines; anything past `max` lines is joined onto the last one so the page can't overflow.
+  function typedLines(text, max) {
+    var l = String(text || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return l.length <= max ? l : l.slice(0, max - 1).concat(l.slice(max - 1).join(', '));
+  }
+
+  /* inv: {no, date, business, client:{name,address,vat,email}, cottage, people, nights, arrive, rate} */
+  function total(inv) { return inv.rate * inv.nights; }
+
+  function pdf(inv) {
+    var W = 595, H = 842, L = 50, R = W - 50, ops = [];
+    function text(x, y, s, size, o) {
+      o = o || {};
+      var e = o.raw ? s : encode(s);
+      if (o.right) x -= width(e, size, o.bold);
+      ops.push('BT /' + (o.bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + (o.color || '0.12 0.14 0.13') + ' rg ' +
+        x.toFixed(2) + ' ' + (H - y).toFixed(2) + ' Td (' + e.replace(/([\\()])/g, '\\$1') + ') Tj ET');
+    }
+    function block(x, y, s, size, max, o) {   // wrapped text; returns the next y
+      wrap(s, size, o && o.bold, max).forEach(function (l) {
+        text(x, y, l, size, { raw: true, bold: o && o.bold, color: o && o.color });
+        y += size * 1.4;
+      });
+      return y;
+    }
+    function rule(y, weight, color) {
+      ops.push((color || '0.75 0.78 0.76') + ' RG ' + weight + ' w ' + L + ' ' + (H - y).toFixed(2) + ' m ' + R + ' ' + (H - y).toFixed(2) + ' l S');
+    }
+    var GREEN = '0.09 0.33 0.22', GREY = '0.38 0.41 0.39', b = inv.business, c = inv.client, y, yr;
+
+    y = block(L, 70, b.name, 20, 310, { bold: true, color: GREEN }) + 2;
+    typedLines(b.address, 5).forEach(function (l) { y = block(L, y, l, 10.5, 310); });
+    if (b.phone) y = block(L, y, b.phone, 10.5, 310);
+    if (b.email) y = block(L, y, b.email, 10.5, 310);
+    text(R, 70, 'INVOICE', 20, { right: true, bold: true });
+    text(R, 94, inv.no, 12, { right: true, bold: true });
+    text(R, 111, longDate(inv.date), 10.5, { right: true });
+
+    y = Math.max(y, 120) + 8;
+    rule(y, 1.2, GREEN);
+    y += 26;
+    text(L, y, 'Invoice to', 10, { color: GREY });
+    y = block(L, y + 18, c.name, 13, 330, { bold: true });
+    typedLines(c.address, 6).forEach(function (l) { y = block(L, y, l, 10.5, 330); });
+    if (c.vat) y = block(L, y, 'VAT number: ' + c.vat, 10.5, 330);
+    y = block(L, y, c.email, 10.5, 330);
+
+    y += 26;
+    var cNights = 345, cRate = 445;
+    text(L, y, 'Stay', 10, { color: GREY });
+    text(cNights, y, 'Nights', 10, { color: GREY, right: true });
+    text(cRate, y, 'Price per night', 10, { color: GREY, right: true });
+    text(R, y, 'Amount', 10, { color: GREY, right: true });
+    y += 9; rule(y, 0.7); y += 21;
+    text(cNights, y, String(inv.nights), 11.5, { right: true });
+    text(cRate, y, money(inv.rate), 11.5, { right: true });
+    text(R, y, money(total(inv)), 11.5, { right: true });
+    y = block(L, y, inv.cottage, 11.5, 235, { bold: true });
+    y = block(L, y, plural(inv.people, 'person', 'people'), 10.5, 235);
+    y = block(L, y, longDate(inv.arrive) + ' to ' + longDate(addDays(inv.arrive, inv.nights)), 10.5, 240);
+    y += 4; rule(y, 0.7); y += 28;
+    text(cRate, y, 'Total', 14, { right: true, bold: true });
+    text(R, y, money(total(inv)), 14, { right: true, bold: true });
+
+    var bank = typedLines(b.bank, 8);
+    if (bank.length) {
+      y += 46;
+      text(L, y, 'Payment details', 10, { color: GREY });
+      y += 18;
+      bank.forEach(function (l) { y = block(L, y, l, 11, R - L); });
+      y = block(L, y, 'Reference: ' + inv.no, 11, R - L, { bold: true });
+    }
+    pdf.lastY = y;
+
+    if (y > 800) {   // far more text than usual: shrink the page to fit rather than run off the bottom
+      var k = 790 / y;
+      ops.unshift(k.toFixed(4) + ' 0 0 ' + k.toFixed(4) + ' ' + (W * (1 - k) / 2).toFixed(2) + ' ' + (H * (1 - k)).toFixed(2) + ' cm');
+    }
+    var stream = ops.join('\n');
+    var objs = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents 6 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+      '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream',
+      '<< /Title (Invoice ' + inv.no + ') >>'
+    ];
+    var out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', at = [];
+    objs.forEach(function (o, i) { at.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var x = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+    at.forEach(function (n) { out += ('000000000' + n).slice(-10) + ' 00000 n \n'; });
+    return out + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R /Info 7 0 R >>\nstartxref\n' + x + '\n%%EOF\n';
+  }
+
+  function email(inv) {
+    return {
+      to: inv.client.email,
+      subject: 'Invoice ' + inv.no + ' from ' + inv.business.name,
+      body: 'Good day\n\nPlease find attached invoice ' + inv.no + ' for the stay at ' + inv.cottage + ', ' +
+        longDate(inv.arrive) + ' to ' + longDate(addDays(inv.arrive, inv.nights)) + '.\n\nTotal: ' + money(total(inv)) +
+        '\n\nKind regards\n' + inv.business.name,
+      file: 'Invoice ' + inv.no + '.pdf'
+    };
+  }
+
+  return {
+    DEFAULTS: DEFAULTS, usual: usual, extraPeople: extraPeople, upgrade: upgrade, money: money, parseMoney: parseMoney, today: today, addDays: addDays, longDate: longDate,
+    dayDate: dayDate, plural: plural, invoiceNo: invoiceNo, validEmail: validEmail, total: total, pdf: pdf, email: email,
+    _wrap: wrap, _width: width, _encode: encode
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app'), C = Core, VERSION = 17;
+
+  /* ---------- keeping things between uses ---------- */
+  var store = {
+    get: function (k) {
+      try { var s = window.Tablet ? Tablet.load(k) : localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+    },
+    set: function (k, v) {
+      try { var s = JSON.stringify(v); if (window.Tablet) return Tablet.save(k, s); localStorage.setItem(k, s); return true; } catch (e) { return false; }
+    }
+  };
+  var setup = C.upgrade(store.get('setup') || JSON.parse(JSON.stringify(C.DEFAULTS)));
+  var issued = store.get('issued') || [];
+  var saved = store.get('draft');
+  // Pick up where he left off if the tablet closed the app, but not days later.
+  var fresh = saved && Date.now() - saved.at < 6 * 3600 * 1000;
+  var d = fresh ? saved.d : null, stack = fresh ? saved.stack : ['home'], notes = {};
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function cottage() { return setup.cottages.filter(function (c) { return c.name === d.cottage; })[0] || { name: d.cottage, price: d.rate, covers: d.people || 1, sleeps: d.people || 1 }; }
+  function usual() { return C.usual(setup, cottage(), d.people); }
+  function arrive() { return d.arrive || C.addDays(C.today(), -d.nights); }
+
+  /* ---------- moving between screens ---------- */
+  function go(name) { stack.push(name); show(); }
+  function back() {
+    if (stack.length < 2) return false;
+    stack.pop(); notes = {}; show(); return true;
+  }
+  function toCheck() { stack = stack.slice(0, stack.indexOf('check') + 1); show(); }
+  function home() { d = null; stack = ['home']; show(); }
+  function next(from) {
+    var changing = stack.indexOf('check') >= 0;
+    if (from === 'cottage') return go(d.people && changing ? 'price' : 'people');
+    if (from === 'people') return go(changing ? 'price' : 'nights');
+    if (changing) return toCheck();
+    go({ nights: 'price', price: 'who', details: 'check', thanks: 'check' }[from]);
+  }
+  function show() {
+    store.set('draft', { d: d, stack: stack, at: Date.now() });
+    var name = stack[stack.length - 1];
+    app.innerHTML = screens[name]();
+    var m = app.querySelector('main'); if (m) m.scrollTop = 0;
+  }
+  function page(title, hint, body, foot) {
+    return '<header><h1>' + title + '</h1>' + (hint ? '<p class="hint">' + hint + '</p>' : '') + '</header><main>' + body + '</main>' +
+      '<footer><button data-do="back">Back</button>' + (foot || '') + '</footer>';
+  }
+  function btn(act, label, cls, arg) {
+    return '<button' + (cls ? ' class="' + cls + '"' : '') + ' data-do="' + act + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + '>' + label + '</button>';
+  }
+  function problem(k) { return notes[k] ? '<p class="problem" role="alert">' + notes[k] + '</p>' : ''; }
+
+  var screens = {
+    home: function () {
+      return '<header><h1>' + esc(setup.business.name) + '</h1></header><main><div class="home top">' +
+        (setup.done ? '' : '<p class="notice">Set-up isn’t finished. Invoices have no bank details yet.</p>') +
+        btn('new', 'New invoice', 'main') + btn('open', 'Old invoices', 'old', 'old') + btn('open', 'Set-up', 'old last', 'setup') + '</div></main>';
+    },
+    cottage: function () {
+      return page('Which cottage?', '', '<div class="choices">' + setup.cottages.map(function (c, i) {
+        return btn('cottage', esc(c.name) + (c.about ? '<small>' + esc(c.about) + '</small>' : '') + '<small>' + C.money(c.price, true) + ' a night for ' + C.plural(c.covers, 'person', 'people') + '</small>', d.cottage === c.name ? 'main' : '', i);
+      }).join('') + '</div>');
+    },
+    people: function () {
+      var b = ''; for (var i = 1; i <= cottage().sleeps; i++) b += btn('people', '<span class="digit">' + i + '</span>', d.people === i ? 'main' : '', i);
+      return page('How many people?', esc(d.cottage), '<div class="choices digits">' + b + '</div>');
+    },
+    nights: function () {
+      var a = arrive();
+      return page('How many nights?', '', '<div class="stepper">' + btn('nights', '− 1', '', -1) + '<div class="value">' + d.nights + '</div>' + btn('nights', '+ 1', '', 1) + '</div>' +
+        '<div class="dates">' + btn('dates', 'Earlier', '', -1) + '<p>First night <strong>' + C.dayDate(a) + '</strong><br>Leaving <strong>' + C.dayDate(C.addDays(a, d.nights)) + '</strong></p>' + btn('dates', 'Later', '', 1) + '</div>',
+        btn('next', 'Next', 'main', 'nights'));
+    },
+    price: function () {
+      var c = cottage(), u = usual(), more = C.extraPeople(c, d.people);
+      return page('Price for one night?', (more && setup.extra ? 'Usually ' + C.money(c.price, true) + ' for ' + C.plural(c.covers, 'person', 'people') + ' plus ' + C.money(more * setup.extra, true) + ' for ' + C.plural(more, 'extra person', 'extra people') + '. ' : '') + 'Lower it here if you gave a discount.',
+        '<div class="stepper">' + btn('price', '− R50', '', -5000) +
+        '<input class="value' + (notes.price ? ' bad' : '') + '" id="rate" inputmode="decimal" autocomplete="off" aria-label="Price for one night" value="' + C.money(d.rate, true) + '">' +
+        btn('price', '+ R50', '', 5000) + '</div>' + problem('price') +
+        '<p class="total" id="sum">' + sum() + '</p>' +
+        '<div class="centre" id="usual"' + (d.rate === u ? ' hidden' : '') + '>' + btn('usual', 'Use the usual price, ' + C.money(u, true)) + '</div>',
+        btn('next', 'Next', 'main', 'price'));
+    },
+    who: function () {
+      return page('Who is the invoice for?', 'It needs a name and an email address.', '<div class="choices">' +
+        btn('details', 'I’ll type it in', '', '') + btn('details', 'Let the guest type it in', '', 'guest') + '</div>');
+    },
+    details: function () {
+      var c = d.client;
+      function field(k, label, extra, attrs) {
+        return '<div><label>' + label + (extra ? ' <span>' + extra + '</span>' : '') +
+          '<input data-client="' + k + '" class="' + (notes[k] ? 'bad' : '') + '" value="' + esc(c[k]) + '" autocomplete="off" ' + attrs + '></label>' + problem(k) + '</div>';
+      }
+      return page(d.guest ? 'Please type in your invoice details' : 'Who is the invoice for?', '',
+        field('name', 'Company name', d.guest ? 'or your own name' : 'or the guest’s name', 'maxlength="90" autocapitalize="words" enterkeyhint="next"') +
+        field('email', 'Email address', 'the invoice goes here', 'type="email" inputmode="email" maxlength="120" autocapitalize="off" enterkeyhint="next"') +
+        '<div><label>Address <span>if needed</span><textarea data-client="address" rows="3" maxlength="250" autocapitalize="words">' + esc(c.address) + '</textarea></label></div>' +
+        field('vat', 'Company VAT number', 'if needed', 'inputmode="numeric" maxlength="20" enterkeyhint="done"'),
+        btn('next', d.guest ? 'Finished' : 'Next', 'main', 'details'));
+    },
+    thanks: function () {
+      return '<header><h1>Thank you</h1></header><main><div class="home"><p class="total">Please hand the tablet back.</p>' + btn('next', 'Carry on', 'main', 'thanks') + '</div></main>';
+    },
+    check: function () {
+      var c = d.client, a = arrive();
+      function row(k, v, to) { return '<div class="row"><dt>' + k + '</dt><dd>' + v + '</dd>' + btn('change', 'Change', '', to) + '</div>'; }
+      return page('Is this right?', '', (setup.done ? '' : '<p class="notice">Set-up isn’t finished, so this invoice has no bank details.</p>') + problem('send') + '<dl class="rows">' +
+        row('For', esc(c.name) + '<small>' + esc(c.email) + '</small>', 'details') +
+        row('Cottage', esc(d.cottage), 'cottage') + row('People', d.people, 'people') +
+        row('Nights', d.nights + '<small>' + C.dayDate(a) + ' to ' + C.dayDate(C.addDays(a, d.nights)) + '</small>', 'nights') +
+        row('One night', C.money(d.rate), 'price') +
+        '<div class="row sum"><dt>Total</dt><dd>' + C.money(d.rate * d.nights) + '</dd></div></dl>', btn('email', 'Email the invoice', 'main'));
+    },
+    sent: function () {
+      return '<header><h1>Did you press Send in the email?</h1><p class="hint">Invoice ' + d.no + ' for ' + esc(d.client.name) + '</p></header><main><div class="choices stack" style="max-height:none">' +
+        btn('home', 'Yes, it’s sent', 'main') + btn('again', 'No, open the email again') + btn('fix', 'Something is wrong, change it') + '</div>' +
+        (window.Tablet ? '' : '<p class="notice">Preview only: on the tablet, Gmail opens here with the invoice attached. <a id="pdf" target="_blank" download="Invoice ' + d.no + '.pdf" href="' + pdfLink(issued[0]) + '">See the invoice</a></p>') + '</main>';
+    },
+    old: function () {
+      return page('Old invoices', issued.length ? 'Newest first' : '', issued.length ? problem('send') + '<div class="rows">' + issued.map(function (v, i) {
+        return '<div class="row"><div>' + v.no + '</div><dd>' + esc(v.client.name) + '<small>' + C.longDate(v.date) + ', ' + C.money(C.total(v)) + '</small></dd>' + btn('resend', 'Email again', '', i) + '</div>';
+      }).join('') + '</div>' : '<p class="total">There are no invoices yet.</p>');
+    },
+    setup: function () {
+      var b = setup.business;
+      function f(k, label, extra) { return '<label>' + label + '<input data-set="' + k + '" value="' + esc(b[k]) + '" autocomplete="off" ' + (extra || '') + '></label>'; }
+      return page('Set-up', 'These details go on every new invoice.', problem('setup') + f('name', 'Business name', 'maxlength="60"') +
+        '<label>Address<textarea data-set="address" rows="3" maxlength="200">' + esc(b.address) + '</textarea></label>' +
+        f('phone', 'Phone number', 'inputmode="tel" maxlength="40"') + f('email', 'Email address', 'type="email" maxlength="90"') +
+        '<label>Bank details <span>one per line</span><textarea data-set="bank" rows="5" maxlength="300">' + esc(b.bank) + '</textarea></label>' +
+        '<label>Next invoice number<input id="nextNo" inputmode="numeric" maxlength="6" value="' + setup.nextNo + '"></label>' +
+        '<h1 style="margin-top:.6rem">Cottages</h1><p class="hint">Clear a name to remove that cottage. The empty line adds one.</p>' +
+        '<label>Each extra person, per night<input id="extra" inputmode="decimal" value="' + (setup.extra ? C.money(setup.extra, true) : 'R0') + '"></label>' +
+        setup.cottages.concat({ name: '', price: 0, covers: '', sleeps: '' }).map(function (c) {
+          return '<div class="cot" data-about="' + esc(c.about) + '"><label>Name<input class="cn" value="' + esc(c.name) + '" maxlength="40"></label><label>Price<input class="cp" inputmode="decimal" value="' + (c.price ? C.money(c.price, true) : '') +
+            '"></label><label>Price is for<input class="cf" inputmode="numeric" maxlength="1" value="' + c.covers + '"></label><label>Sleeps<input class="cs" inputmode="numeric" maxlength="1" value="' + c.sleeps + '"></label></div>';
+        }).join('') + '<p class="hint">Version ' + Math.floor(VERSION / 10) + '.' + VERSION % 10 + '. ' + (window.Tablet && Tablet.checked ? esc(Tablet.checked()) : '') + '</p>', btn('save', 'Save', 'main'));
+    }
+  };
+
+  function sum() { return C.plural(d.nights, 'night') + ' = ' + C.money(d.rate * d.nights); }
+  function pdfLink(inv) { return 'data:application/pdf;base64,' + btoa(C.pdf(inv)); }
+
+  /* ---------- sending ---------- */
+  function send(inv) {
+    var e = C.email(inv);
+    if (!window.Tablet) return '';
+    return Tablet.email(e.to, e.subject, e.body, e.file, btoa(C.pdf(inv)));
+  }
+  function issue() {
+    // The number is kept if he goes back and corrects the same invoice, so none are skipped or doubled.
+    if (!d.no) { d.no = C.invoiceNo(setup.nextNo); setup.nextNo++; store.set('setup', setup); }
+    var inv = { no: d.no, date: C.today(), business: JSON.parse(JSON.stringify(setup.business)), client: d.client, cottage: d.cottage, people: d.people, nights: d.nights, arrive: arrive(), rate: d.rate };
+    issued = [JSON.parse(JSON.stringify(inv))].concat(issued.filter(function (v) { return v.no !== inv.no; })).slice(0, 500);
+    if (!store.set('issued', issued)) notes.send = 'The tablet could not keep a copy of this invoice.';
+    return inv;
+  }
+  function mail(inv, then) {
+    var err = send(inv);
+    if (err) { notes.send = esc(err); show(); } else then();
+  }
+
+  /* ---------- what each button does ---------- */
+  var act = {
+    back: back, home: home,
+    open: function (a) { notes = {}; go(a); },
+    'new': function () { notes = {}; d = { cottage: '', people: 0, nights: 1, arrive: '', rate: 0, client: { name: '', email: '', address: '', vat: '' }, guest: false, no: '' }; go('cottage'); },
+    cottage: function (i) {
+      var c = setup.cottages[i];
+      if (c.name !== d.cottage) { d.cottage = c.name; if (d.people > c.sleeps) d.people = 0; d.rate = usual(); }
+      next('cottage');
+    },
+    people: function (n) { var off = usual() - d.rate; d.people = +n; d.rate = Math.max(100, usual() - off); next('people'); },   // keeps a discount already given
+    nights: function (n) { d.nights = Math.min(90, Math.max(1, d.nights + +n)); show(); },
+    dates: function (n) { d.arrive = C.addDays(arrive(), +n); show(); },
+    price: function (n) { var r = d.rate + +n; if (r > 0 && r <= 10000000) d.rate = r; notes = {}; show(); },
+    usual: function () { d.rate = usual(); notes = {}; show(); },
+    details: function (a) { d.guest = a === 'guest'; go('details'); },
+    change: function (a) { notes = {}; if (a === 'details') d.guest = false; go(a); },
+    next: function (from) {
+      if (from === 'price' && notes.price) return show();
+      if (from === 'details') {
+        var c = d.client; notes = {};
+        Object.keys(c).forEach(function (k) { c[k] = c[k].trim(); });
+        if (!c.name) notes.name = 'Please type a name here.';
+        if (!C.validEmail(c.email)) notes.email = c.email ? 'That email address doesn’t look right. Please check it.' : 'Please type an email address here.';
+        if (notes.name || notes.email) { show(); app.querySelector('.bad').focus(); return; }
+        if (d.guest) return go('thanks');
+      }
+      next(from);
+    },
+    email: function () { notes = {}; mail(issue(), function () { go('sent'); }); },
+    again: function () { mail(issued[0], show); },
+    fix: toCheck,
+    resend: function (i) { notes = {}; mail(issued[i], show); },
+    save: function () {
+      var s = { v: setup.v, business: {}, cottages: [], nextNo: parseInt(document.getElementById('nextNo').value, 10), done: true }, bad = '';
+      var ex = document.getElementById('extra').value; s.extra = /^[R\s0.,]*$/i.test(ex) ? 0 : C.parseMoney(ex);
+      app.querySelectorAll('[data-set]').forEach(function (e) { s.business[e.dataset.set] = e.value.trim(); });
+      app.querySelectorAll('.cot').forEach(function (r) {
+        var n = r.querySelector('.cn').value.trim(), p = C.parseMoney(r.querySelector('.cp').value), f = parseInt(r.querySelector('.cf').value, 10), k = parseInt(r.querySelector('.cs').value, 10);
+        if (!n) return;
+        if (!p || !(f >= 1) || !(k >= 1)) bad = 'Give ' + n + ' a price, how many people that is for, and how many it sleeps.';
+        if (s.cottages.some(function (c) { return c.name === n; })) bad = 'Two cottages are both called ' + n + '.';
+        s.cottages.push({ name: n, about: r.dataset.about, price: p, covers: f, sleeps: k });
+      });
+      if (s.extra == null) bad = 'The price for each extra person doesn’t look right. Type an amount like 150, or 0.';
+      if (!s.business.name) bad = 'The business needs a name.';
+      if (!s.cottages.length) bad = 'Add at least one cottage.';
+      if (!(s.nextNo >= 1)) bad = 'The next invoice number must be 1 or more.';
+      var used = issued.some(function (v) { return v.no === C.invoiceNo(s.nextNo); });
+      if (!bad && used) bad = 'Invoice ' + C.invoiceNo(s.nextNo) + ' has already been used. Pick a higher number.';
+      if (!bad && !store.set('setup', s)) bad = 'The tablet could not save this.';
+      if (bad) {
+        var p = app.querySelector('.problem') || app.querySelector('main').insertBefore(document.createElement('p'), app.querySelector('main').firstChild);
+        p.className = 'problem'; p.setAttribute('role', 'alert'); p.textContent = bad; app.querySelector('main').scrollTop = 0; return;
+      }
+      setup = s; home();
+    }
+  };
+
+  app.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-do]'); if (b) act[b.dataset.do](b.dataset.arg);
+  });
+  app.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset.client) { d.client[t.dataset.client] = t.value; store.set('draft', { d: d, stack: stack, at: Date.now() }); }
+    if (t.id === 'rate') {
+      var r = C.parseMoney(t.value);
+      notes.price = r ? '' : 'Please type a price, like 800.';
+      if (r) d.rate = r;
+      document.getElementById('sum').textContent = r ? sum() : '';
+      document.getElementById('usual').hidden = r === usual();
+    }
+  });
+  app.addEventListener('focusin', function (e) {
+    if (e.target.id === 'rate') e.target.select();
+    if (/INPUT|TEXTAREA/.test(e.target.tagName)) setTimeout(function () { e.target.scrollIntoView({ block: 'center' }); }, 300);
+  });
+  app.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    e.preventDefault();
+    var f = [].slice.call(app.querySelectorAll('input, textarea')), n = f[f.indexOf(e.target) + 1];
+    if (n) n.focus(); else e.target.blur();
+  });
+  window.goBack = back;   // the tablet's own Back button
+  window.atHome = function () { return stack.length === 1; };   // a safe moment to change to a newer version
+
+  function size() {
+    var m = Math.min(screen.width, screen.height, window.innerWidth);
+    document.documentElement.style.fontSize = Math.max(16, Math.min(26, m / 30)) + 'px';
+  }
+  window.addEventListener('resize', size); size();
+  show();
+  if (window.Tablet && Tablet.ready) Tablet.ready(VERSION);
+})();
+</script>
+</body>
+</html>
